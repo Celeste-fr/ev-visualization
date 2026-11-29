@@ -1,5 +1,11 @@
+import os as _os
+M=_os.path.dirname(_os.path.abspath(__file__))  # model/
+SITE=_os.path.dirname(M)  # repo root = published site
+RAW=_os.environ.get('EV_RAW','/data/ev-visualization/raw')    # downloads (see fetch_data.sh)
+WORK=_os.environ.get('EV_WORK','/data/ev-visualization/work') # intermediate outputs
+_os.makedirs(WORK,exist_ok=True)
 import sys,json;sys.argv=['x']
-exec(open('/home/claude/scripts/seasonal.py').read().split("if __name__=='__main__':")[0])
+exec(open(f'{M}/seasonal.py').read().split("if __name__=='__main__':")[0])
 from scipy.sparse.csgraph import dijkstra as dj
 # Sensitivity on the v2 central curve. Output: /home/claude/roads/sens3.json + stdout.
 OUT={}
@@ -40,5 +46,5 @@ for nm,bf,fn,clim,seas in variants:
             if clim=='cams': SEASON[s]=keep
         OUT[nm][s]={r:{'road_km':o[r]['road_km'],'area_km2':o[r]['area_km2']} for r in RANGES}
         print(f'{nm:46s} {s:8s}',' '.join(f'{r}:{o[r]["road_km"]:>7,}' for r in RANGES),flush=True)
-        json.dump(OUT,open('/home/claude/roads/sens3.json','w'))
+        json.dump(OUT,open(f'{WORK}/sens3.json','w'))
 print('done')

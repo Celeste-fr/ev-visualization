@@ -1,3 +1,9 @@
+import os as _os
+M=_os.path.dirname(_os.path.abspath(__file__))  # model/
+SITE=_os.path.dirname(M)  # repo root = published site
+RAW=_os.environ.get('EV_RAW','/data/ev-visualization/raw')    # downloads (see fetch_data.sh)
+WORK=_os.environ.get('EV_WORK','/data/ev-visualization/work') # intermediate outputs
+_os.makedirs(WORK,exist_ok=True)
 import pickle,numpy as np,math,csv,json,re,time,collections,tifffile,netCDF4,warnings
 import scipy.sparse as sp
 from scipy.sparse.csgraph import dijkstra,breadth_first_order
@@ -8,9 +14,9 @@ def hav(a,b):
     lo1,la1=map(math.radians,a);lo2,la2=map(math.radians,b)
     return 2*R*math.asin(math.sqrt(math.sin((la2-la1)/2)**2+math.cos(la1)*math.cos(la2)*math.sin((lo2-lo1)/2)**2))
 # ---------- climate: WorldClim 10' detail, shifted to NOAA GHCN-CAMS 1991-2020 normals ----------
-WC={m:tifffile.imread(f'/home/claude/clim/wc/wc2.1_10m_tavg_{m:02d}.tif').astype(np.float32) for m in (1,4,7,10)}
+WC={m:tifffile.imread(f'{RAW}/worldclim/wc2.1_10m_tavg_{m:02d}.tif').astype(np.float32) for m in (1,4,7,10)}
 for a in WC.values(): a[a<-1000]=np.nan
-nc=netCDF4.Dataset('/home/claude/clim/cams_air_ltm_1991_2020.nc');air=np.array(nc.variables['air'][:],dtype=np.float32)-273.15
+nc=netCDF4.Dataset(f'{RAW}/cams/air.mon.ltm.1991-2020.nc');air=np.array(nc.variables['air'][:],dtype=np.float32)-273.15
 air[air<-150]=np.nan  # masked
 # CAMS: lat 89.75..-89.75 (360), lon 0.25..359.75 (720). Rearrange lon to -180..180
 air=np.concatenate([air[:,:,360:],air[:,:,:360]],axis=2)
@@ -38,7 +44,7 @@ def f_low(t):     return np.where(t>=18,warm(t),np.maximum(0.35,np.where(t>=-8,1
 def f_high(t):    return np.where(t>=18,warm(t),np.maximum(0.45,np.where(t>=-8,1-0.25/26*(18-t),0.75-0.0075*(-8-t))))
 FUN={'central':f_central,'low':f_low,'high':f_high,'central_v1':f_central_v1}
 # ---------- graph ----------
-G=pickle.load(open('/home/claude/roads/graph.pkl','rb'));coords=list(G['coords']);E=list(G['edges'])
+G=pickle.load(open(f'{WORK}/graph.pkl','rb'));coords=list(G['coords']);E=list(G['edges'])
 C=np.array(coords);xy=np.c_[np.radians(C[:,0])*np.cos(np.radians(C[:,1]))*R,np.radians(C[:,1])*R];tr=cKDTree(xy)
 def near(lo,la):
     d,j=tr.query([math.radians(lo)*math.cos(math.radians(la))*R,math.radians(la)*R]);return int(j),d
@@ -50,7 +56,7 @@ nroad=len(coords)
 EXC=re.compile(r'(employee|staff|member)',re.I)
 def chargers(strict=False,no_tesla=False,tesla_driver=False):
     cl={}
-    for x in csv.DictReader(open('/home/claude/dl/afdc_st/st_CA.csv',encoding='utf-8')):
+    for x in csv.DictReader(open(f'{RAW}/afdc/st_CA.csv',encoding='utf-8')):
         if x['Access Code']!='public' or x['Status Code']!='E': continue
         acc=x['Access Days Time'] or ''
         if EXC.search(acc): continue
@@ -106,5 +112,5 @@ if __name__=='__main__':
         tt=t[np.isin(k,['road','unpaved'])]
         print(s,'s',round(time.time()-t0),'road T: median',round(float(np.median(tt)),1),'p10',round(float(np.percentile(tt,10)),1),'p90',round(float(np.percentile(tt,90)),1))
         for Rg in RANGES: print('  ',Rg,res[s][Rg],'| reach:',', '.join(reach[Rg]))
-    json.dump(res,open('/home/claude/roads/seasonal_res.json','w'))
-    np.savez_compressed('/home/claude/roads/seasonal_labels.npz',u=u,v=v,k=k,co=co,summer=labels['summer'],shoulder=labels['shoulder'],winter=labels['winter'],ids=np.array(ids))
+    json.dump(res,open(f'{WORK}/seasonal_res.json','w'))
+    np.savez_compressed(f'{WORK}/seasonal_labels.npz',u=u,v=v,k=k,co=co,summer=labels['summer'],shoulder=labels['shoulder'],winter=labels['winter'],ids=np.array(ids))

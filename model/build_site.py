@@ -1,13 +1,19 @@
 # Builds /home/claude/site/index.html from the model outputs, so no number on the page is hand-typed.
+import os as _os
+M=_os.path.dirname(_os.path.abspath(__file__))  # model/
+SITE=_os.path.dirname(M)  # repo root = published site
+RAW=_os.environ.get('EV_RAW','/data/ev-visualization/raw')    # downloads (see fetch_data.sh)
+WORK=_os.environ.get('EV_WORK','/data/ev-visualization/work') # intermediate outputs
+_os.makedirs(WORK,exist_ok=True)
 import json,re,html,math,numpy as np
 from pyproj import Transformer
-R=json.load(open('/home/claude/roads/seasonal_res.json'))            # v2 central (current)
-R1=json.load(open('/home/claude/roads/seasonal_res_v1_teslafix.json'))  # v1 central, Teslas-only fix
-S3=json.load(open('/home/claude/roads/sens3.json'))
-CR=json.load(open('/home/claude/roads/critical.json'))
+R=json.load(open(f'{WORK}/seasonal_res.json'))            # v2 central (current)
+R1=json.load(open(f'{WORK}/seasonal_res_v1_teslafix.json'))  # v1 central, Teslas-only fix
+S3=json.load(open(f'{WORK}/sens3.json'))
+CR=json.load(open(f'{WORK}/critical.json'))
 # old base (v1 curve, Teslas-only sites counted) == "Tesla driver" variant of sens2 (v1)
 OLD={}
-for ln in open('/home/claude/roads/sens2_v1_output.txt'):
+for ln in open(f'{WORK}/sens2_v1_output.txt'):
     m=re.match(r'Tesla driver \(Teslas-only sites usable\)\s+(\w+)\s+(.*)',ln)
     if m: OLD[m.group(1)]={a:int(b.replace(',','')) for a,b in re.findall(r'(\d+):\s*([\d,]+)',m.group(2))}
 SEAS=[('summer','Summer','July normals'),('shoulder','Spring / fall','mean of April and October normals'),('winter','Winter','January normals')]
@@ -15,7 +21,7 @@ BANDS=['200','300','400','500']
 e=html.escape
 def n(x): return f'{x:,}'
 # network size (Canadian road km in the graph) from the saved edge list
-Z=np.load('/home/claude/roads/seasonal_labels.npz',allow_pickle=True);co=Z['co'];u=Z['u'];v=Z['v'];k=Z['k']
+Z=np.load(f'{WORK}/seasonal_labels.npz',allow_pickle=True);co=Z['co'];u=Z['u'];v=Z['v'];k=Z['k']
 road=np.isin(k,['road','unpaved','link'])
 lo1,la1,lo2,la2=[np.radians(a) for a in (co[u,0],co[u,1],co[v,0],co[v,1])]
 hv=2*6371.0088*np.arcsin(np.sqrt(np.sin((la2-la1)/2)**2+np.cos(la1)*np.cos(la2)*np.sin((lo2-lo1)/2)**2))
@@ -78,7 +84,7 @@ def ftab():
     ]
     return '<table class=data><caption>Measured range change vs curve prediction under each test’s conditions</caption><thead><tr><th>Source</th><th>Conditions</th><th>Measured</th><th class=num>Old curve (v1)</th><th class=num>Current curve (v2)</th></tr></thead><tbody>'+''.join('<tr>'+''.join(f'<td{" class=num" if i in (3,4) else ""}>{c}</td>' for i,c in enumerate(r[:5]))+'</tr>' for r in rows)+'</tbody></table>'
 
-TPL=open('/home/claude/scripts/site_template.html',encoding='utf-8').read()
+TPL=open(f'{M}/site_template.html',encoding='utf-8').read()
 subs={'RESULTS':results_table(),'CRITICAL':critical_table(),'SENS':sens_table(),'HISTORY':history_table(),'FTAB':ftab(),'NET':n(NET),
  'G_ROAD':f'{G["road_km"]:.0f}','G_SUM':f'{G["central_summer"]:.0f}','G_SHO':f'{G["central_shoulder"]:.0f}','G_WIN':f'{G["central_winter"]:.1f}','G_WIN1':f'{G["central_v1_winter"]:.1f}','G_LOW':f'{G["low_winter"]:.0f}','G_HIGH':f'{G["high_winter"]:.0f}',
  'PLACES':json.dumps(PLX,ensure_ascii=False),'VAN':json.dumps(VAN),
@@ -89,5 +95,5 @@ subs={'RESULTS':results_table(),'CRITICAL':critical_table(),'SENS':sens_table(),
 for a,b in subs.items(): TPL=TPL.replace('{{'+a+'}}',b)
 left=re.findall(r'\{\{\w+\}\}',TPL)
 assert not left,left
-open('/home/claude/site/index.html','w',encoding='utf-8').write(TPL)
+open(f'{SITE}/index.html','w',encoding='utf-8').write(TPL)
 print('ok, network km',NET)

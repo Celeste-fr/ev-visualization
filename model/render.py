@@ -1,11 +1,17 @@
+import os as _os
+M=_os.path.dirname(_os.path.abspath(__file__))  # model/
+SITE=_os.path.dirname(M)  # repo root = published site
+RAW=_os.environ.get('EV_RAW','/data/ev-visualization/raw')    # downloads (see fetch_data.sh)
+WORK=_os.environ.get('EV_WORK','/data/ev-visualization/work') # intermediate outputs
+_os.makedirs(WORK,exist_ok=True)
 import numpy as np,shapefile,json,matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection,PolyCollection
 from pyproj import Transformer
 tf=Transformer.from_crs(4326,3978,always_xy=True)
-Z=np.load('/home/claude/roads/seasonal_labels.npz',allow_pickle=True);co=Z['co'];u=Z['u'];v=Z['v'];k=Z['k']
-res=json.load(open('/home/claude/roads/seasonal_res.json'))
+Z=np.load(f'{WORK}/seasonal_labels.npz',allow_pickle=True);co=Z['co'];u=Z['u'];v=Z['v'];k=Z['k']
+res=json.load(open(f'{WORK}/seasonal_res.json'))
 X,Y=tf.transform(co[:,0],co[:,1]);P=np.c_[X,Y]/1000.0
 road=np.isin(k,['road','unpaved','link'])
 segs=np.stack([P[u],P[v]],axis=1)
@@ -20,10 +26,10 @@ def shp_polys(path,filt=None):
         for a,b in zip(parts[:-1],parts[1:]):
             q=np.array(pts[a:b]);x,y=tf.transform(q[:,0],q[:,1]);out.append(np.c_[x,y]/1000.0)
     return out
-can=shp_polys('/home/claude/base/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3')=='CAN')
-oth=shp_polys('/home/claude/base/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3') in('USA','GRL','MEX'))
-lakes=shp_polys('/home/claude/base/ne_10m_lakes',lambda d:(d.get('scalerank') or 9)<=4)
-provl=shp_polys('/home/claude/base/ne_10m_admin_1_states_provinces_lines',lambda d:d.get('ADM0_A3')=='CAN')
+can=shp_polys(f'{RAW}/naturalearth/ne_10m_admin_0_countries/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3')=='CAN')
+oth=shp_polys(f'{RAW}/naturalearth/ne_10m_admin_0_countries/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3') in('USA','GRL','MEX'))
+lakes=shp_polys(f'{RAW}/naturalearth/ne_10m_lakes/ne_10m_lakes',lambda d:(d.get('scalerank') or 9)<=4)
+provl=shp_polys(f'{RAW}/naturalearth/ne_10m_admin_1_states_provinces_lines/ne_10m_admin_1_states_provinces_lines',lambda d:d.get('ADM0_A3')=='CAN')
 COL=['#2d0b59','#a1307d','#ec5b3f','#f5a623']  # 200,300,400,500 magma-like ordinal ramp: lightness monotone, light end 2.03:1 (validator); multi-hue on purpose so thin lines stay distinguishable
 LAB=['200 km','300 km','400 km','500 km']
 TITLE={'summer':'Summer (July normals)','shoulder':'Spring / fall (April & October normals)','winter':'Winter (January normals)'}
@@ -47,5 +53,5 @@ for s in ('summer','shoulder','winter'):
     ax.set_title(TITLE[s],fontsize=17,fontweight='bold',loc='left',pad=8,color='#14201c')
     fig.text(0.012,0.012,'Roads: Natural Earth 1:10m North America (Canadian roads, ferries as noted). Chargers: US DOE AFDC station database, Canadian public stations (Teslas-only sites excluded), downloaded 28 Nov 2026.\nTemperature: WorldClim 2.1 10′ tavg adjusted to NOAA GHCN-CAMS 1991–2020 normals. Range factor f(T): central curve v2. One-way reach, full recharge at each charger.',fontsize=7,color='#5a6662')
     plt.subplots_adjust(left=0.005,right=0.995,top=0.955,bottom=0.03)
-    fig.savefig(f'/home/claude/roads/map_{s}.png',facecolor=fig.get_facecolor());fig.savefig(f'/home/claude/site/img/map_{s}.png',facecolor=fig.get_facecolor(),dpi=110);plt.close(fig)
+    fig.savefig(f'{WORK}/map_{s}.png',facecolor=fig.get_facecolor());fig.savefig(f'{SITE}/img/map_{s}.png',facecolor=fig.get_facecolor(),dpi=110);plt.close(fig)
     print('saved',s)

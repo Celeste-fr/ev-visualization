@@ -1,6 +1,12 @@
 # Simplified Natural Earth basemap (public domain) for the Leaflet map -> site/data/base.json
+import os as _os
+M=_os.path.dirname(_os.path.abspath(__file__))  # model/
+SITE=_os.path.dirname(M)  # repo root = published site
+RAW=_os.environ.get('EV_RAW','/data/ev-visualization/raw')    # downloads (see fetch_data.sh)
+WORK=_os.environ.get('EV_WORK','/data/ev-visualization/work') # intermediate outputs
+_os.makedirs(WORK,exist_ok=True)
 import shapefile,json,numpy as np,sys
-sys.path.insert(0,'/home/claude/scripts')
+sys.path.insert(0,f'{M}')
 from pyproj import Transformer
 tf=Transformer.from_crs(4326,3978,always_xy=True)
 TOL=2.0  # km
@@ -30,9 +36,9 @@ def layer(path,filt,poly=True,minpts=4,minbbox=0.0):
             s=dp(q,TOL)
             if len(s)>=(minpts if poly else 2): out.append(np.round(s[:,::-1],1).tolist())  # [y,x] km for Leaflet CRS.Simple
     return out
-B={'can':layer('/home/claude/base/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3')=='CAN',minbbox=0.02),
-   'oth':layer('/home/claude/base/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3') in('USA','GRL'),minbbox=0.05),
-   'lakes':layer('/home/claude/base/ne_10m_lakes',lambda d:(d.get('scalerank') or 9)<=3,minbbox=0.05),
-   'prov':layer('/home/claude/base/ne_10m_admin_1_states_provinces_lines',lambda d:d.get('ADM0_A3')=='CAN',poly=False)}
-json.dump(B,open('/home/claude/site/data/base.json','w'),separators=(',',':'))
+B={'can':layer(f'{RAW}/naturalearth/ne_10m_admin_0_countries/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3')=='CAN',minbbox=0.02),
+   'oth':layer(f'{RAW}/naturalearth/ne_10m_admin_0_countries/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3') in('USA','GRL'),minbbox=0.05),
+   'lakes':layer(f'{RAW}/naturalearth/ne_10m_lakes/ne_10m_lakes',lambda d:(d.get('scalerank') or 9)<=3,minbbox=0.05),
+   'prov':layer(f'{RAW}/naturalearth/ne_10m_admin_1_states_provinces_lines/ne_10m_admin_1_states_provinces_lines',lambda d:d.get('ADM0_A3')=='CAN',poly=False)}
+json.dump(B,open(f'{SITE}/data/base.json','w'),separators=(',',':'))
 print({k:len(v) for k,v in B.items()})

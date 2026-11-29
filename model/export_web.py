@@ -1,11 +1,17 @@
 # Export reachability labels as a compact JSON for the Leaflet map.
+import os as _os
+M=_os.path.dirname(_os.path.abspath(__file__))  # model/
+SITE=_os.path.dirname(M)  # repo root = published site
+RAW=_os.environ.get('EV_RAW','/data/ev-visualization/raw')    # downloads (see fetch_data.sh)
+WORK=_os.environ.get('EV_WORK','/data/ev-visualization/work') # intermediate outputs
+_os.makedirs(WORK,exist_ok=True)
 # Output: site/data/reach.json = {"q":1e-3 deg quantum, "lines":[[label3, [dx,dy,...]]...]}
 # label3: 3 chars (summer, shoulder, winter); '0'..'3' = 200/300/400/500 band, '9' = not reached.
 import numpy as np,json,collections,sys
 from pyproj import Transformer
 tf=Transformer.from_crs(4326,3978,always_xy=True)
 TOL=float(sys.argv[1]) if len(sys.argv)>1 else 0.3  # km, in EPSG:3978
-Z=np.load('/home/claude/roads/seasonal_labels.npz',allow_pickle=True)
+Z=np.load(f'{WORK}/seasonal_labels.npz',allow_pickle=True)
 co=Z['co'];X,Y=tf.transform(co[:,0],co[:,1]);co=np.c_[X,Y]/1000.0;u=Z['u'];v=Z['v'];k=Z['k']
 road=np.isin(k,['road','unpaved','link'])
 lab=np.char.add(np.char.add(Z['summer'].astype(str),Z['shoulder'].astype(str)),Z['winter'].astype(str))
@@ -51,5 +57,5 @@ for lb,path in chains:
     d=np.r_[q[:1],np.diff(q,axis=0)].ravel().tolist()
     # drop chains that collapse to a single point after quantization
     if len(q)>1 and not np.all(q==q[0]): out.append([lb,d]);npts+=len(q)
-json.dump({'q':0.1,'crs':'EPSG:3978 km, [x,y] deltas','note':'label chars: summer,shoulder,winter; 0-3 = 200/300/400/500 km band; 9 = not reached with 500 km','lines':out},open('/home/claude/site/data/reach.json','w'),separators=(',',':'))
+json.dump({'q':0.1,'crs':'EPSG:3978 km, [x,y] deltas','note':'label chars: summer,shoulder,winter; 0-3 = 200/300/400/500 km band; 9 = not reached with 500 km','lines':out},open(f'{SITE}/data/reach.json','w'),separators=(',',':'))
 print('chains',len(chains),'kept',len(out),'points',npts)

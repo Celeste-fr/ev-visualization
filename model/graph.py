@@ -1,6 +1,12 @@
+import os as _os
+M=_os.path.dirname(_os.path.abspath(__file__))  # model/
+SITE=_os.path.dirname(M)  # repo root = published site
+RAW=_os.environ.get('EV_RAW','/data/ev-visualization/raw')    # downloads (see fetch_data.sh)
+WORK=_os.environ.get('EV_WORK','/data/ev-visualization/work') # intermediate outputs
+_os.makedirs(WORK,exist_ok=True)
 import shapefile,numpy as np,collections,math,pickle
 from scipy.spatial import cKDTree
-r=shapefile.Reader('/home/claude/roads/ne_10m_roads_north_america')
+r=shapefile.Reader(f'{RAW}/naturalearth/ne_10m_roads_north_america/ne_10m_roads_north_america')
 fn=[f[0] for f in r.fields[1:]]
 R=6371.0088
 def hav(a,b):
@@ -49,7 +55,7 @@ for u in set(ends):
         if any(j in nb[w] for w in nb[u]): continue
         edges.append((u,j,hav(coords[u],coords[j]),'link'));nb[u].add(j);nb[j].add(u);added+=1;break
 print('gap links added',added)
-pickle.dump({'coords':coords,'edges':edges},open('/home/claude/roads/graph.pkl','wb'))
+pickle.dump({'coords':coords,'edges':edges},open(f'{WORK}/graph.pkl','wb'))
 # components
 import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components

@@ -1,5 +1,11 @@
+import os as _os
+M=_os.path.dirname(_os.path.abspath(__file__))  # model/
+SITE=_os.path.dirname(M)  # repo root = published site
+RAW=_os.environ.get('EV_RAW','/data/ev-visualization/raw')    # downloads (see fetch_data.sh)
+WORK=_os.environ.get('EV_WORK','/data/ev-visualization/work') # intermediate outputs
+_os.makedirs(WORK,exist_ok=True)
 import sys,json;sys.argv=['x']
-exec(open('/home/claude/scripts/seasonal.py').read().split("if __name__=='__main__':")[0])
+exec(open(f'{M}/seasonal.py').read().split("if __name__=='__main__':")[0])
 # Critical range per place: the smallest mild-weather range R at which the place becomes reachable
 # (= the longest unavoidable leg, in temperature-weighted km, on the best charger-to-charger route).
 from scipy.sparse.csgraph import minimum_spanning_tree,breadth_first_order as bfo
@@ -28,4 +34,4 @@ for fn,seas in (('central',('summer','shoulder','winter')),('low',('winter',)),(
         for j,p in enumerate(pid):
             c=np.maximum(bott,CP[:,j]);res[p]=round(float(np.min(c)),1) if np.isfinite(np.min(c)) else None
         OUT[f'{fn}_{s}']=res;print(fn,s,res,flush=True)
-json.dump(OUT,open('/home/claude/roads/critical.json','w'),indent=0)
+json.dump(OUT,open(f'{WORK}/critical.json','w'),indent=0)
