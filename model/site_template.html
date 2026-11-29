@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How far can an EV get from Vancouver? Seasonal reach on Canadian roads</title>
+<meta name="description" content="A model of where a hypothetical electric car starting in Vancouver can reach on Canadian roads, charging at public chargers, for 200–500 km of range in summer, spring/fall and winter.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+:root{color-scheme:light;--bg:#f6f7f5;--surface:#ffffff;--text:#191919;--text2:#5b6360;--line:#d9ddd9;--accent:#a1307d;
+--b0:#2d0b59;--b1:#a1307d;--b2:#ec5b3f;--b3:#f5a623;--un:#b9bdba;--land:#ffffff;--oth:#e9ebe7;--water:#d9e6ee;--prov:#aeb8b2}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#141615;--surface:#1c1f1e;--text:#ececec;--text2:#a3aaa7;--line:#353a38;--accent:#e86fb8;
+--b0:#c9b6ff;--b1:#e45aa8;--b2:#f2704d;--b3:#f7b844;--un:#4d5350;--land:#262a28;--oth:#1d201f;--water:#16232b;--prov:#56605b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 18px 64px}
+h1{font-size:1.9rem;line-height:1.2;margin:.2em 0 .3em}
+h2{font-size:1.35rem;margin:2.2em 0 .5em;padding-top:.4em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.5em 0 .4em}
+p,li{max-width:76ch}
+a{color:var(--accent)}
+.lede{font-size:1.1rem;color:var(--text2)}
+.note{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);padding:12px 16px;border-radius:6px;margin:1em 0}
+.muted{color:var(--text2)}
+nav.toc{font-size:.95rem;display:flex;flex-wrap:wrap;gap:4px 16px}nav.toc a{white-space:nowrap}
+.tabs{display:flex;gap:6px;margin:14px 0 8px;flex-wrap:wrap}
+.tabs button{font:inherit;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+#map{height:min(620px,75vh);border:1px solid var(--line);border-radius:8px;background:var(--water)}
+.leaflet-container{background:var(--water);font:inherit}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0;font-size:.92rem;align-items:center}
+.legend label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.sw{display:inline-block;width:22px;height:4px;border-radius:2px}
+.static img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+table.data{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:.92rem;background:var(--surface)}
+table.data caption{text-align:left;color:var(--text2);padding:4px 0 8px;caption-side:top}
+table.data th,table.data td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table.data thead th{border-bottom:2px solid var(--text2);font-weight:600}
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+td.big{font-weight:700}
+.scroll{overflow-x:auto}
+footer{margin-top:48px;font-size:.88rem;color:var(--text2)}
+.leaflet-tooltip.pl{background:transparent;border:0;box-shadow:none;color:var(--text);font-weight:600;font-size:12px;text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
+.leaflet-tooltip.pl:before{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>EV reach from Vancouver</h1>
+<!-- your text here -->
+<nav class="toc"><a href="#map-sec">Maps</a><a href="#results">Results</a><a href="#critical">Range needed per place</a><a href="#fragile">Wawa gap</a><a href="#method">Method</a><a href="#temp">Temperature curve</a><a href="#sens">Sensitivity</a><a href="#limits">Limitations</a><a href="#sources">Sources and credits</a></nav>
+
+<h2 id="map-sec">Maps</h2>
+<div class="tabs" role="tablist" aria-label="Season">
+<button role="tab" data-s="summer" aria-selected="true">Summer (July)</button>
+<button role="tab" data-s="shoulder" aria-selected="false">Spring / fall (April and October)</button>
+<button role="tab" data-s="winter" aria-selected="false">Winter (January)</button>
+</div>
+<div class="legend" id="legend">
+<span class="muted">Reachable with a range of:</span>
+<label><input type="checkbox" data-b="0" checked><span class="sw" style="background:var(--b0)"></span>200 km</label>
+<label><input type="checkbox" data-b="1" checked><span class="sw" style="background:var(--b1)"></span>300 km</label>
+<label><input type="checkbox" data-b="2" checked><span class="sw" style="background:var(--b2)"></span>400 km</label>
+<label><input type="checkbox" data-b="3" checked><span class="sw" style="background:var(--b3)"></span>500 km</label>
+<label><input type="checkbox" data-b="9" checked><span class="sw" style="background:var(--un)"></span>not reachable with 500 km</label>
+<label><input type="checkbox" id="chg"> chargers used in the model ({{NCHG}} sites)</label>
+</div>
+<div id="map" role="img" aria-label="Interactive map of reachable roads. The same information is in the results table below."></div>
+<p class="muted" id="mapnote"></p>
+<details class="static" id="static"><summary>Static maps (PNG)</summary>
+<p><img id="png" src="img/map_summer.png" alt="Static map of reachable roads for the selected season" loading="lazy"></p>
+<p><a href="img/map_summer.png">Summer</a> · <a href="img/map_shoulder.png">Spring / fall</a> · <a href="img/map_winter.png">Winter</a></p>
+</details>
+<noscript><p>JavaScript is off. Static maps: <a href="img/map_summer.png">summer</a>, <a href="img/map_shoulder.png">spring / fall</a>, <a href="img/map_winter.png">winter</a>.</p></noscript>
+
+<h2 id="results">Results</h2>
+<!-- your text here -->
+<p>Modeled network: {{NET}} road km</p>
+<div class="scroll">{{RESULTS}}</div>
+
+<h2 id="critical">Range needed to reach each place</h2>
+<!-- your text here -->
+<div class="scroll">{{CRITICAL}}</div>
+
+<h2 id="fragile">Wawa gap</h2>
+<!-- your text here -->
+<div class="scroll"><table class=data><caption>Wawa Supercharger → nearest charger near Sault Ste. Marie</caption><tbody>
+<tr><th scope=row>Road km</th><td class=num>{{G_ROAD}}</td></tr>
+<tr><th scope=row>Temperature-adjusted km, summer</th><td class=num>{{G_SUM}}</td></tr>
+<tr><th scope=row>Temperature-adjusted km, spring / fall</th><td class=num>{{G_SHO}}</td></tr>
+<tr><th scope=row>Temperature-adjusted km, winter (central v2)</th><td class=num>{{G_WIN}}</td></tr>
+<tr><th scope=row>Temperature-adjusted km, winter (v1 curve)</th><td class=num>{{G_WIN1}}</td></tr>
+<tr><th scope=row>Temperature-adjusted km, winter (steeper-cold curve)</th><td class=num>{{G_LOW}}</td></tr>
+<tr><th scope=row>Temperature-adjusted km, winter (milder-cold curve)</th><td class=num>{{G_HIGH}}</td></tr>
+</tbody></table></div>
+
+<h2 id="method">Method</h2>
+<!-- your text here -->
+
+<h2 id="temp">Temperature curve</h2>
+<!-- your text here -->
+<div class="scroll">{{FTAB}}</div>
+
+<h2 id="sens">Sensitivity</h2>
+<!-- your text here -->
+<div class="scroll">{{SENS}}</div>
+<div class="scroll">{{HISTORY}}</div>
+
+<h2 id="limits">Limitations</h2>
+<!-- your text here -->
+
+<h2 id="sources">Sources and credits</h2>
+<h3>Data</h3>
+<ul>
+<li>Roads, borders, lakes: <a href="https://www.naturalearthdata.com/">Made with Natural Earth</a>. Free vector and raster map data @ naturalearthdata.com (public domain).</li>
+<li>Charging stations: <a href="https://afdc.energy.gov/data_download">U.S. Department of Energy, Alternative Fuels Data Center</a> station data, Canada, downloaded 28 November 2026. Its use here does not imply endorsement by DOE or the laboratory that runs the AFDC.</li>
+<li>Temperature: Fick, S.E. and R.J. Hijmans, 2017. WorldClim 2: new 1km spatial resolution climate surfaces for global land areas. International Journal of Climatology 37 (12): 4302–4315. <a href="https://www.worldclim.org/data/worldclim21.html">WorldClim 2.1</a>. Used for non-commercial purposes only. No WorldClim data are redistributed on this site.</li>
+<li>Temperature: GHCN-CAMS gridded 2 m temperature, 1991–2020 long-term means, data provided by the NOAA PSL, Boulder, Colorado, USA, from their website at <a href="https://psl.noaa.gov/data/gridded/data.ghcncams.html">https://psl.noaa.gov</a>.</li>
+<li>Map library: <a href="https://leafletjs.com/">Leaflet</a> 1.9.4 (BSD 2-clause; copy and licence in <code>vendor/leaflet/</code>). No third-party map tiles are used.</li>
+</ul>
+<h3>Range and temperature evidence</h3>
+<ul>
+<li>Consumer Reports, <a href="https://www.consumerreports.org/cars/hybrids-evs/how-temperature-affects-electric-vehicle-range-a4873569949/">How Temperature Affects Electric Vehicle Range</a>.</li>
+<li>Torque News, <a href="https://www.torquenews.com/14093/tesla-doesnt-meet-range-claims-year-round-report-ev-experts">per-vehicle figures from the Consumer Reports test</a> (secondary source).</li>
+<li>AAA, <a href="https://newsroom.aaa.com/wp-content/uploads/2026/05/Research-Report_EV-vs-Hybrid-Efficiency_17-Apr-26_FINAL_HQ-2-1-2.pdf">Temperature Effects on Electric and Hybrid Vehicle Efficiency</a> (May 2026), section VI.C.</li>
+<li>U.S. DOE Vehicle Technologies Office and Argonne National Laboratory, <a href="https://www.energy.gov/sites/default/files/2024-10/Impact_of_Cold_Ambient_Temperature_on_BEV_Performance_v15_TechEditFinal_12Sep2024__0.pdf">Impact of Cold Ambient Temperature and Extreme Conditions on Electric Vehicles</a> (program record, September 2024).</li>
+<li>Meyer, Whittal, Christenson and Loiselle-Lapointe, <a href="https://tc.canada.ca/en/programs/non-funding-programs/ecotechnology-vehicles-program/impact-driving-cycle-climate-electrical-consumption-range-fully-electric-passenger-vehicles">The Impact of Driving Cycle and Climate on Electrical Consumption &amp; Range of Fully Electric Passenger Vehicles</a>, EVS26 (2012), Transport Canada.</li>
+<li>Geotab, <a href="https://www.geotab.com/blog/ev-range/">EV range and temperature</a> (fleet data, mixed driving).</li>
+<li>Recurrent, <a href="https://www.recurrentauto.com/research/winter-ev-range-loss">Winter EV range loss</a>.</li>
+<li>NAF, <a href="https://www.naf.no/elbil/elprix-nytt/elprix-vinter-2026-rekkeviddetest">El Prix winter 2026 range test</a> (in Norwegian).</li>
+</ul>
+<footer>
+<!-- your text here -->
+</footer>
+</main>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script>
+(function(){
+var PLACES={{PLACES}},VAN={{VAN}};
+var S='summer',map,layers={},chg,box=document.getElementById('map');
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function fail(){box.style.display='none';document.getElementById('legend').style.display='none';document.getElementById('mapnote').textContent='Interactive map unavailable; see static maps.';document.getElementById('static').open=true}
+if(!window.L||!window.fetch){fail();return}
+Promise.all(['data/base.json','data/reach.json','data/chargers.json'].map(function(u){return fetch(u).then(function(r){if(!r.ok)throw r;return r.json()})})).then(function(d){
+ var base=d[0],reach=d[1],ch=d[2];
+ map=L.map(box,{crs:L.CRS.Simple,minZoom:-4,maxZoom:3,zoomSnap:0.25,preferCanvas:true,attributionControl:true});
+ map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+ map.attributionControl.addAttribution('Natural Earth · AFDC (US DOE) · WorldClim · NOAA PSL');
+ var R=L.canvas({padding:0.3});
+ L.polygon(base.oth,{renderer:R,color:css('--prov'),weight:0.5,fillColor:css('--oth'),fillOpacity:1,interactive:false}).addTo(map);
+ L.polygon(base.can,{renderer:R,color:css('--prov'),weight:0.6,fillColor:css('--land'),fillOpacity:1,interactive:false}).addTo(map);
+ L.polygon(base.lakes,{renderer:R,stroke:false,fillColor:css('--water'),fillOpacity:1,interactive:false}).addTo(map);
+ L.polyline(base.prov,{renderer:R,color:css('--prov'),weight:0.8,dashArray:'4 3',interactive:false}).addTo(map);
+ // decode delta-encoded EPSG:3978 km lines
+ var lines=reach.lines.map(function(l){var a=l[1],x=0,y=0,p=[];for(var i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];p.push([y/10,x/10])}return [l[0],p]});
+ var NAMES={'0':'Reachable with 200 km','1':'Needs 300 km','2':'Needs 400 km','3':'Needs 500 km','9':'Not reachable with 500 km'};
+ var COL={'0':'--b0','1':'--b1','2':'--b2','3':'--b3','9':'--un'};
+ ['summer','shoulder','winter'].forEach(function(s,si){
+  var g={};lines.forEach(function(l){var b=l[0].charAt(si);(g[b]=g[b]||[]).push(l[1])});
+  layers[s]={};['9','3','2','1','0'].forEach(function(b){if(!g[b])return;
+   layers[s][b]=L.polyline(g[b],{renderer:R,color:css(COL[b]),weight:b==='9'?1.0:(b==='0'?1.8:1.5),opacity:1}).bindTooltip(NAMES[b],{sticky:true})});
+ });
+ chg=L.layerGroup(ch.map(function(c){return L.circleMarker(c,{renderer:R,radius:1.6,stroke:false,fillColor:css('--text'),fillOpacity:0.55,interactive:false})}));
+ var DIR={'Kelowna':'left','Victoria':'bottom','Edmonton':'top'};Object.keys(PLACES).forEach(function(p){var d=DIR[p]||'right';L.circleMarker(PLACES[p],{renderer:R,radius:2.5,color:css('--text'),weight:1,fillOpacity:1,interactive:false}).bindTooltip(p,{permanent:true,direction:d,className:'pl',offset:d==='left'?[-4,0]:(d==='right'?[4,0]:[0,0])}).addTo(map)});
+ L.circleMarker(VAN,{renderer:R,radius:6,color:css('--surface'),weight:2,fillColor:css('--text'),fillOpacity:1}).bindTooltip('Vancouver (start)',{permanent:true,direction:'left',className:'pl',offset:[-6,0]}).addTo(map);
+ map.fitBounds([[-850,-2450],[3350,3050]]);
+ draw();
+}).catch(fail);
+function on(b){var c=document.querySelector('#legend input[data-b="'+b+'"]');return !c||c.checked}
+function draw(){if(!map)return;['summer','shoulder','winter'].forEach(function(s){Object.keys(layers[s]).forEach(function(b){var l=layers[s][b];if(s===S&&on(b)){if(!map.hasLayer(l))l.addTo(map)}else if(map.hasLayer(l))map.removeLayer(l)})});
+ var c=document.getElementById('chg');if(c.checked){if(!map.hasLayer(chg))chg.addTo(map)}else if(chg&&map.hasLayer(chg))map.removeLayer(chg)}
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){S=b.dataset.s;document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b)});document.getElementById('png').src='img/map_'+S+'.png';draw()})});
+document.querySelectorAll('#legend input').forEach(function(c){c.addEventListener('change',draw)});
+})();
+</script>
+</body>
+</html>
