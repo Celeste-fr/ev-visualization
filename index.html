@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How far can an EV get from Vancouver? Seasonal reach on Canadian roads</title>
+<meta name="description" content="A model of where a hypothetical electric car starting in Vancouver can reach on Canadian roads, charging at public chargers, for 200–500 km of range in summer, spring/fall and winter.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+:root{color-scheme:light;--bg:#f6f7f5;--surface:#ffffff;--text:#191919;--text2:#5b6360;--line:#d9ddd9;--accent:#a1307d;
+--b0:#2d0b59;--b1:#a1307d;--b2:#ec5b3f;--b3:#f5a623;--un:#b9bdba;--land:#ffffff;--oth:#e9ebe7;--water:#d9e6ee;--prov:#aeb8b2}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#141615;--surface:#1c1f1e;--text:#ececec;--text2:#a3aaa7;--line:#353a38;--accent:#e86fb8;
+--b0:#c9b6ff;--b1:#e45aa8;--b2:#f2704d;--b3:#f7b844;--un:#4d5350;--land:#262a28;--oth:#1d201f;--water:#16232b;--prov:#56605b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 18px 64px}
+h1{font-size:1.9rem;line-height:1.2;margin:.2em 0 .3em}
+h2{font-size:1.35rem;margin:2.2em 0 .5em;padding-top:.4em;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.5em 0 .4em}
+p,li{max-width:76ch}
+a{color:var(--accent)}
+.lede{font-size:1.1rem;color:var(--text2)}
+.note{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);padding:12px 16px;border-radius:6px;margin:1em 0}
+.muted{color:var(--text2)}
+nav.toc{font-size:.95rem;display:flex;flex-wrap:wrap;gap:4px 16px}nav.toc a{white-space:nowrap}
+.tabs{display:flex;gap:6px;margin:14px 0 8px;flex-wrap:wrap}
+.tabs button{font:inherit;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+#map{height:min(620px,75vh);border:1px solid var(--line);border-radius:8px;background:var(--water)}
+.leaflet-container{background:var(--water);font:inherit}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0;font-size:.92rem;align-items:center}
+.legend label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.sw{display:inline-block;width:22px;height:4px;border-radius:2px}
+.static img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+table.data{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:.92rem;background:var(--surface)}
+table.data caption{text-align:left;color:var(--text2);padding:4px 0 8px;caption-side:top}
+table.data th,table.data td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table.data thead th{border-bottom:2px solid var(--text2);font-weight:600}
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+td.big{font-weight:700}
+.scroll{overflow-x:auto}
+footer{margin-top:48px;font-size:.88rem;color:var(--text2)}
+.leaflet-tooltip.pl{background:transparent;border:0;box-shadow:none;color:var(--text);font-weight:600;font-size:12px;text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
+.leaflet-tooltip.pl:before{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>EV reach from Vancouver</h1>
+<!-- your text here -->
+<nav class="toc"><a href="#map-sec">Maps</a><a href="#results">Results</a><a href="#critical">Range needed per place</a><a href="#fragile">Wawa gap</a><a href="#method">Method</a><a href="#temp">Temperature curve</a><a href="#sens">Sensitivity</a><a href="#limits">Limitations</a><a href="#sources">Sources and credits</a></nav>
+
+<h2 id="map-sec">Maps</h2>
+<div class="tabs" role="tablist" aria-label="Season">
+<button role="tab" data-s="summer" aria-selected="true">Summer (July)</button>
+<button role="tab" data-s="shoulder" aria-selected="false">Spring / fall (April and October)</button>
+<button role="tab" data-s="winter" aria-selected="false">Winter (January)</button>
+</div>
+<div class="legend" id="legend">
+<span class="muted">Reachable with a range of:</span>
+<label><input type="checkbox" data-b="0" checked><span class="sw" style="background:var(--b0)"></span>200 km</label>
+<label><input type="checkbox" data-b="1" checked><span class="sw" style="background:var(--b1)"></span>300 km</label>
+<label><input type="checkbox" data-b="2" checked><span class="sw" style="background:var(--b2)"></span>400 km</label>
+<label><input type="checkbox" data-b="3" checked><span class="sw" style="background:var(--b3)"></span>500 km</label>
+<label><input type="checkbox" data-b="9" checked><span class="sw" style="background:var(--un)"></span>not reachable with 500 km</label>
+<label><input type="checkbox" id="chg"> chargers used in the model (6,259 sites)</label>
+</div>
+<div id="map" role="img" aria-label="Interactive map of reachable roads. The same information is in the results table below."></div>
+<p class="muted" id="mapnote"></p>
+<details class="static" id="static"><summary>Static maps (PNG)</summary>
+<p><img id="png" src="img/map_summer.png" alt="Static map of reachable roads for the selected season" loading="lazy"></p>
+<p><a href="img/map_summer.png">Summer</a> · <a href="img/map_shoulder.png">Spring / fall</a> · <a href="img/map_winter.png">Winter</a></p>
+</details>
+<noscript><p>JavaScript is off. Static maps: <a href="img/map_summer.png">summer</a>, <a href="img/map_shoulder.png">spring / fall</a>, <a href="img/map_winter.png">winter</a>.</p></noscript>
+
+<h2 id="results">Results</h2>
+<!-- your text here -->
+<p>Modeled network: 204,534 road km</p>
+<div class="scroll"><table class=data><caption>Reachable road and area by season and range (central curve)</caption><thead><tr><th>Season</th><th>Range</th><th class=num>Road km reached</th><th class=num>Share of modeled network</th><th class=num>Area, km² (10 km cells)</th><th>Places newly reached</th></tr></thead><tbody><tr><th rowspan=4 scope=rowgroup>Summer</th><td>200&nbsp;km</td><td class=num>101,674</td><td class=num>50%</td><td class=num>1,028,000</td><td>Victoria, Kelowna, Prince George, Prince Rupert, Calgary, Edmonton, Regina, Winnipeg, Thunder Bay, Whitehorse, Dawson City</td></tr><tr><td>300&nbsp;km</td><td class=num>196,459</td><td class=num>96%</td><td class=num>1,654,400</td><td>Toronto, Montreal, Halifax, St. John&#x27;s, Goose Bay</td></tr><tr><td>400&nbsp;km</td><td class=num>201,451</td><td class=num>98%</td><td class=num>1,727,200</td><td>Yellowknife</td></tr><tr><td>500&nbsp;km</td><td class=num>202,244</td><td class=num>99%</td><td class=num>1,739,700</td><td><span class=muted>—</span></td></tr><tr><th rowspan=4 scope=rowgroup>Spring / fall</th><td>200&nbsp;km</td><td class=num>96,520</td><td class=num>47%</td><td class=num>954,100</td><td>Victoria, Kelowna, Prince George, Prince Rupert, Calgary, Edmonton, Regina, Winnipeg, Whitehorse</td></tr><tr><td>300&nbsp;km</td><td class=num>195,448</td><td class=num>96%</td><td class=num>1,637,500</td><td>Thunder Bay, Toronto, Montreal, Halifax, St. John&#x27;s, Dawson City</td></tr><tr><td>400&nbsp;km</td><td class=num>197,992</td><td class=num>97%</td><td class=num>1,677,000</td><td>Goose Bay</td></tr><tr><td>500&nbsp;km</td><td class=num>201,667</td><td class=num>99%</td><td class=num>1,730,700</td><td>Yellowknife</td></tr><tr><th rowspan=4 scope=rowgroup>Winter</th><td>200&nbsp;km</td><td class=num>88,890</td><td class=num>43%</td><td class=num>841,300</td><td>Victoria, Kelowna, Prince George, Prince Rupert, Calgary, Edmonton, Regina, Winnipeg</td></tr><tr><td>300&nbsp;km</td><td class=num>190,363</td><td class=num>93%</td><td class=num>1,565,100</td><td>Thunder Bay, Toronto, Montreal, Halifax, St. John&#x27;s, Whitehorse</td></tr><tr><td>400&nbsp;km</td><td class=num>194,851</td><td class=num>95%</td><td class=num>1,630,500</td><td>Dawson City</td></tr><tr><td>500&nbsp;km</td><td class=num>196,856</td><td class=num>96%</td><td class=num>1,659,200</td><td>Goose Bay</td></tr></tbody></table></div>
+
+<h2 id="critical">Range needed to reach each place</h2>
+<!-- your text here -->
+<div class="scroll"><table class=data><caption>Smallest range (km) at which each place is reachable</caption><thead><tr><th>Place</th><th class=num>Summer</th><th class=num>Spring / fall</th><th class=num>Winter</th><th class=num>Winter, milder-cold curve</th><th class=num>Winter, steeper-cold curve</th></tr></thead><tbody><tr><th scope=row>Victoria</th><td class=num>10</td><td class=num>11</td><td class=num>11</td><td class=num>11</td><td class=num>11</td></tr><tr><th scope=row>Kelowna</th><td class=num>68</td><td class=num>76</td><td class=num>84</td><td class=num>84</td><td class=num>84</td></tr><tr><th scope=row>Calgary</th><td class=num>84</td><td class=num>94</td><td class=num>105</td><td class=num>104</td><td class=num>106</td></tr><tr><th scope=row>Edmonton</th><td class=num>84</td><td class=num>94</td><td class=num>105</td><td class=num>104</td><td class=num>106</td></tr><tr><th scope=row>Prince George</th><td class=num>91</td><td class=num>103</td><td class=num>118</td><td class=num>118</td><td class=num>118</td></tr><tr><th scope=row>Regina</th><td class=num>111</td><td class=num>127</td><td class=num>154</td><td class=num>152</td><td class=num>173</td></tr><tr><th scope=row>Winnipeg</th><td class=num>111</td><td class=num>127</td><td class=num>161</td><td class=num>154</td><td class=num>194</td></tr><tr><th scope=row>Prince Rupert</th><td class=num>147</td><td class=num>160</td><td class=num>171</td><td class=num>171</td><td class=num>171</td></tr><tr><th scope=row>Whitehorse</th><td class=num>168</td><td class=num>186</td><td class=num>227</td><td class=num>208</td><td class=num>337</td></tr><tr><th scope=row>Dawson City</th><td class=num>181</td><td class=num>218</td><td class=num>337</td><td class=num>287</td><td class=num>501</td></tr><tr><th scope=row>Thunder Bay</th><td class=num>192</td><td class=num>222</td><td class=num>287</td><td class=num>273</td><td class=num>349</td></tr><tr><th scope=row>Toronto</th><td class=num>219</td><td class=num>249</td><td class=num>300</td><td class=num>296</td><td class=num>349</td></tr><tr><th scope=row>Montreal</th><td class=num>219</td><td class=num>249</td><td class=num>300</td><td class=num>296</td><td class=num>349</td></tr><tr><th scope=row>Halifax</th><td class=num>219</td><td class=num>249</td><td class=num>300</td><td class=num>296</td><td class=num>349</td></tr><tr><th scope=row>St. John&#x27;s</th><td class=num>219</td><td class=num>249</td><td class=num>300</td><td class=num>296</td><td class=num>349</td></tr><tr><th scope=row>Goose Bay</th><td class=num>294</td><td class=num>348</td><td class=num>475</td><td class=num>432</td><td class=num>729</td></tr><tr><th scope=row>Yellowknife</th><td class=num>342</td><td class=num>404</td><td class=num>565</td><td class=num>512</td><td class=num>890</td></tr><tr><th scope=row>Inuvik</th><td class=num>806</td><td class=num>&gt; 900</td><td class=num>&gt; 900</td><td class=num>&gt; 900</td><td class=num>&gt; 900</td></tr></tbody></table></div>
+
+<h2 id="fragile">Wawa gap</h2>
+<!-- your text here -->
+<div class="scroll"><table class=data><caption>Wawa Supercharger → nearest charger near Sault Ste. Marie</caption><tbody>
+<tr><th scope=row>Road km</th><td class=num>217</td></tr>
+<tr><th scope=row>Temperature-adjusted km, summer</th><td class=num>219</td></tr>
+<tr><th scope=row>Temperature-adjusted km, spring / fall</th><td class=num>249</td></tr>
+<tr><th scope=row>Temperature-adjusted km, winter (central v2)</th><td class=num>300.0</td></tr>
+<tr><th scope=row>Temperature-adjusted km, winter (v1 curve)</th><td class=num>297.5</td></tr>
+<tr><th scope=row>Temperature-adjusted km, winter (steeper-cold curve)</th><td class=num>316</td></tr>
+<tr><th scope=row>Temperature-adjusted km, winter (milder-cold curve)</th><td class=num>296</td></tr>
+</tbody></table></div>
+
+<h2 id="method">Method</h2>
+<!-- your text here -->
+
+<h2 id="temp">Temperature curve</h2>
+<!-- your text here -->
+<div class="scroll"><table class=data><caption>Measured range change vs curve prediction under each test’s conditions</caption><thead><tr><th>Source</th><th>Conditions</th><th>Measured</th><th class=num>Old curve (v1)</th><th class=num>Current curve (v2)</th></tr></thead><tbody><tr><td>Consumer Reports, real road, 70 mph (113 km/h)</td><td>−8 °C vs 18 °C</td><td>about −25%</td><td class=num>−25%</td><td class=num>−25%</td></tr><tr><td>Consumer Reports (per-vehicle figures via Torque News)</td><td>29 °C vs 18 °C</td><td>+4% to +14% (4 cars)</td><td class=num>+8%</td><td class=num>+1.4%</td></tr><tr><td>AAA 2026, dynamometer, highway cycle (HWFET)</td><td>35 °C vs 23.9 °C</td><td>−9.7%, +0.6%, −1.6% (3 cars)</td><td class=num>+3.5%</td><td class=num>−3.9%</td></tr><tr><td>AAA 2026, dynamometer, highway cycle (HWFET)</td><td>−6.7 °C vs 23.9 °C</td><td>−35.3%, −33.2%, −20.5% (3 cars)</td><td class=num>−26.9%</td><td class=num>−25.9%</td></tr><tr><td>Argonne National Laboratory (in a 2024 DOE program record)</td><td>35 °C vs 22.2 °C, city and highway weighted</td><td>−14% (average)</td><td class=num>+4.8%</td><td class=num>−3.9%</td></tr><tr><td>Argonne National Laboratory (in a 2024 DOE program record)</td><td>−17.8 °C vs 22.2 °C, highway, no idling</td><td>−39% (the smallest loss of all cycles tested)</td><td class=num>−36.4%</td><td class=num>−39.1%</td></tr><tr><td>Transport Canada / Environment Canada, EVS26 (2012)</td><td>−18 °C and −20 °C vs 20 °C, highway, maximum heat</td><td>−46% and −43% (one 2012-era car)</td><td class=num>−35.6%, −37.5%</td><td class=num>−38.4%, −40.9%</td></tr></tbody></table></div>
+
+<h2 id="sens">Sensitivity</h2>
+<!-- your text here -->
+<div class="scroll"><table class=data><caption>Road km reached by variant (second line: change from central)</caption><thead><tr><th>Variant</th><th>Season</th><th class=num>200 km</th><th class=num>300 km</th><th class=num>400 km</th><th class=num>500 km</th></tr></thead><tbody><tr><td>Central curve (v2): baseline</td><td>Summer</td><td class=num>101,674</td><td class=num>196,459</td><td class=num>201,451</td><td class=num>202,244</td></tr><tr><td>Central curve (v2): baseline</td><td>Spring / fall</td><td class=num>96,520</td><td class=num>195,448</td><td class=num>197,992</td><td class=num>201,667</td></tr><tr><td>Central curve (v2): baseline</td><td>Winter</td><td class=num>88,890</td><td class=num>190,363</td><td class=num>194,851</td><td class=num>196,856</td></tr><tr><td>Tesla driver (Teslas-only sites usable)</td><td>Summer</td><td class="num big">191,483<br><span class=muted>+89,809</span></td><td class=num>198,791<br><span class=muted>+2,332</span></td><td class=num>201,532<br><span class=muted>+81</span></td><td class=num>202,302<br><span class=muted>+58</span></td></tr><tr><td>Tesla driver (Teslas-only sites usable)</td><td>Spring / fall</td><td class="num big">188,593<br><span class=muted>+92,073</span></td><td class=num>195,535<br><span class=muted>+87</span></td><td class=num>199,524<br><span class=muted>+1,532</span></td><td class=num>201,747<br><span class=muted>+80</span></td></tr><tr><td>Tesla driver (Teslas-only sites usable)</td><td>Winter</td><td class=num>89,066<br><span class=muted>+176</span></td><td class=num>190,563<br><span class=muted>+200</span></td><td class=num>194,940<br><span class=muted>+89</span></td><td class=num>198,999<br><span class=muted>+2,143</span></td></tr><tr><td>low curve (steeper below -8 C)</td><td>Spring / fall</td><td class=num>96,520<br><span class=muted>±0</span></td><td class=num>195,448<br><span class=muted>±0</span></td><td class=num>197,992<br><span class=muted>±0</span></td><td class=num>201,667<br><span class=muted>±0</span></td></tr><tr><td>low curve (steeper below -8 C)</td><td>Winter</td><td class=num>86,042<br><span class=muted>−2,848</span></td><td class="num big">92,837<br><span class=muted>−97,526</span></td><td class=num>190,548<br><span class=muted>−4,303</span></td><td class=num>193,614<br><span class=muted>−3,242</span></td></tr><tr><td>high curve (milder below -8 C)</td><td>Spring / fall</td><td class=num>96,520<br><span class=muted>±0</span></td><td class=num>195,448<br><span class=muted>±0</span></td><td class=num>197,992<br><span class=muted>±0</span></td><td class=num>201,667<br><span class=muted>±0</span></td></tr><tr><td>high curve (milder below -8 C)</td><td>Winter</td><td class=num>90,951<br><span class=muted>+2,061</span></td><td class=num>191,854<br><span class=muted>+1,491</span></td><td class=num>195,860<br><span class=muted>+1,009</span></td><td class=num>197,992<br><span class=muted>+1,136</span></td></tr><tr><td>strict (no guest/customer/Tesla-restricted)</td><td>Summer</td><td class=num>101,675<br><span class=muted>+1</span></td><td class=num>196,350<br><span class=muted>−109</span></td><td class=num>201,354<br><span class=muted>−97</span></td><td class=num>202,244<br><span class=muted>±0</span></td></tr><tr><td>strict (no guest/customer/Tesla-restricted)</td><td>Spring / fall</td><td class=num>96,521<br><span class=muted>+1</span></td><td class=num>195,269<br><span class=muted>−179</span></td><td class=num>197,899<br><span class=muted>−93</span></td><td class=num>201,591<br><span class=muted>−76</span></td></tr><tr><td>strict (no guest/customer/Tesla-restricted)</td><td>Winter</td><td class=num>88,861<br><span class=muted>−29</span></td><td class=num>190,364<br><span class=muted>+1</span></td><td class=num>194,680<br><span class=muted>−171</span></td><td class=num>196,766<br><span class=muted>−90</span></td></tr><tr><td>no Tesla network at all</td><td>Summer</td><td class=num>100,986<br><span class=muted>−688</span></td><td class=num>196,453<br><span class=muted>−6</span></td><td class=num>201,451<br><span class=muted>±0</span></td><td class=num>202,244<br><span class=muted>±0</span></td></tr><tr><td>no Tesla network at all</td><td>Spring / fall</td><td class=num>95,623<br><span class=muted>−897</span></td><td class=num>195,407<br><span class=muted>−41</span></td><td class=num>197,992<br><span class=muted>±0</span></td><td class=num>201,667<br><span class=muted>±0</span></td></tr><tr><td>no Tesla network at all</td><td>Winter</td><td class=num>88,199<br><span class=muted>−691</span></td><td class="num big">100,129<br><span class=muted>−90,234</span></td><td class=num>194,829<br><span class=muted>−22</span></td><td class=num>196,856<br><span class=muted>±0</span></td></tr><tr><td>CAMS-only climate (no WorldClim)</td><td>Summer</td><td class=num>101,670<br><span class=muted>−4</span></td><td class=num>196,455<br><span class=muted>−4</span></td><td class=num>201,449<br><span class=muted>−2</span></td><td class=num>202,242<br><span class=muted>−2</span></td></tr><tr><td>CAMS-only climate (no WorldClim)</td><td>Spring / fall</td><td class=num>96,511<br><span class=muted>−9</span></td><td class=num>195,444<br><span class=muted>−4</span></td><td class=num>197,989<br><span class=muted>−3</span></td><td class=num>201,665<br><span class=muted>−2</span></td></tr><tr><td>CAMS-only climate (no WorldClim)</td><td>Winter</td><td class=num>88,898<br><span class=muted>+8</span></td><td class=num>190,372<br><span class=muted>+9</span></td><td class=num>194,856<br><span class=muted>+5</span></td><td class=num>196,864<br><span class=muted>+8</span></td></tr></tbody></table></div>
+<div class="scroll"><table class=data><caption>Road km reached by model version</caption><thead><tr><th>Season</th><th>Range</th><th class=num>First version (counted “Teslas only” sites)</th><th class=num>After removing “Teslas only” sites</th><th class=num>Current (revised temperature curve)</th></tr></thead><tbody><tr><td>Summer</td><td>200&nbsp;km</td><td class=num>191,483</td><td class=num>101,674</td><td class=num>101,674</td></tr><tr><td>Summer</td><td>300&nbsp;km</td><td class=num>198,791</td><td class=num>196,459</td><td class=num>196,459</td></tr><tr><td>Summer</td><td>400&nbsp;km</td><td class=num>201,532</td><td class=num>201,451</td><td class=num>201,451</td></tr><tr><td>Summer</td><td>500&nbsp;km</td><td class=num>202,302</td><td class=num>202,244</td><td class=num>202,244</td></tr><tr><td>Spring / fall</td><td>200&nbsp;km</td><td class=num>188,593</td><td class=num>96,520</td><td class=num>96,520</td></tr><tr><td>Spring / fall</td><td>300&nbsp;km</td><td class=num>195,535</td><td class=num>195,448</td><td class=num>195,448</td></tr><tr><td>Spring / fall</td><td>400&nbsp;km</td><td class=num>199,524</td><td class=num>197,992</td><td class=num>197,992</td></tr><tr><td>Spring / fall</td><td>500&nbsp;km</td><td class=num>201,747</td><td class=num>201,667</td><td class=num>201,667</td></tr><tr><td>Winter</td><td>200&nbsp;km</td><td class=num>89,324</td><td class=num>89,143</td><td class=num>88,890</td></tr><tr><td>Winter</td><td>300&nbsp;km</td><td class=num>191,645</td><td class=num>191,432</td><td class=num>190,363</td></tr><tr><td>Winter</td><td>400&nbsp;km</td><td class=num>195,761</td><td class=num>195,668</td><td class=num>194,851</td></tr><tr><td>Winter</td><td>500&nbsp;km</td><td class=num>199,306</td><td class=num>197,803</td><td class=num>196,856</td></tr></tbody></table></div>
+
+<h2 id="limits">Limitations</h2>
+<!-- your text here -->
+
+<h2 id="sources">Sources and credits</h2>
+<h3>Data</h3>
+<ul>
+<li>Roads, borders, lakes: <a href="https://www.naturalearthdata.com/">Made with Natural Earth</a>. Free vector and raster map data @ naturalearthdata.com (public domain).</li>
+<li>Charging stations: <a href="https://afdc.energy.gov/data_download">U.S. Department of Energy, Alternative Fuels Data Center</a> station data, Canada, downloaded 28 November 2026. Its use here does not imply endorsement by DOE or the laboratory that runs the AFDC.</li>
+<li>Temperature: Fick, S.E. and R.J. Hijmans, 2017. WorldClim 2: new 1km spatial resolution climate surfaces for global land areas. International Journal of Climatology 37 (12): 4302–4315. <a href="https://www.worldclim.org/data/worldclim21.html">WorldClim 2.1</a>. Used for non-commercial purposes only. No WorldClim data are redistributed on this site.</li>
+<li>Temperature: GHCN-CAMS gridded 2 m temperature, 1991–2020 long-term means, data provided by the NOAA PSL, Boulder, Colorado, USA, from their website at <a href="https://psl.noaa.gov/data/gridded/data.ghcncams.html">https://psl.noaa.gov</a>.</li>
+<li>Map library: <a href="https://leafletjs.com/">Leaflet</a> 1.9.4 (BSD 2-clause; copy and licence in <code>vendor/leaflet/</code>). No third-party map tiles are used.</li>
+</ul>
+<h3>Range and temperature evidence</h3>
+<ul>
+<li>Consumer Reports, <a href="https://www.consumerreports.org/cars/hybrids-evs/how-temperature-affects-electric-vehicle-range-a4873569949/">How Temperature Affects Electric Vehicle Range</a>.</li>
+<li>Torque News, <a href="https://www.torquenews.com/14093/tesla-doesnt-meet-range-claims-year-round-report-ev-experts">per-vehicle figures from the Consumer Reports test</a> (secondary source).</li>
+<li>AAA, <a href="https://newsroom.aaa.com/wp-content/uploads/2026/05/Research-Report_EV-vs-Hybrid-Efficiency_17-Apr-26_FINAL_HQ-2-1-2.pdf">Temperature Effects on Electric and Hybrid Vehicle Efficiency</a> (May 2026), section VI.C.</li>
+<li>U.S. DOE Vehicle Technologies Office and Argonne National Laboratory, <a href="https://www.energy.gov/sites/default/files/2024-10/Impact_of_Cold_Ambient_Temperature_on_BEV_Performance_v15_TechEditFinal_12Sep2024__0.pdf">Impact of Cold Ambient Temperature and Extreme Conditions on Electric Vehicles</a> (program record, September 2024).</li>
+<li>Meyer, Whittal, Christenson and Loiselle-Lapointe, <a href="https://tc.canada.ca/en/programs/non-funding-programs/ecotechnology-vehicles-program/impact-driving-cycle-climate-electrical-consumption-range-fully-electric-passenger-vehicles">The Impact of Driving Cycle and Climate on Electrical Consumption &amp; Range of Fully Electric Passenger Vehicles</a>, EVS26 (2012), Transport Canada.</li>
+<li>Geotab, <a href="https://www.geotab.com/blog/ev-range/">EV range and temperature</a> (fleet data, mixed driving).</li>
+<li>Recurrent, <a href="https://www.recurrentauto.com/research/winter-ev-range-loss">Winter EV range loss</a>.</li>
+<li>NAF, <a href="https://www.naf.no/elbil/elprix-nytt/elprix-vinter-2026-rekkeviddetest">El Prix winter 2026 range test</a> (in Norwegian).</li>
+</ul>
+<footer>
+<!-- your text here -->
+</footer>
+</main>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script>
+(function(){
+var PLACES={"Victoria": [398.1, -2035.1], "Kelowna": [432.6, -1711.6], "Prince George": [927.8, -1737.4], "Prince Rupert": [1196.7, -2145.0], "Calgary": [424.6, -1307.5], "Edmonton": [676.4, -1190.0], "Regina": [212.1, -677.0], "Winnipeg": [102.5, -153.2], "Thunder Bay": [-49.7, 426.4], "Toronto": [-443.9, 1277.7], "Montreal": [-108.2, 1668.1], "Halifax": [127.1, 2438.8], "St. John's": [865.0, 2970.5], "Whitehorse": [1929.2, -1986.1], "Dawson City": [2348.5, -1936.2], "Yellowknife": [1615.9, -955.0], "Inuvik": [2565.9, -1455.7], "Goose Bay": [1077.3, 2161.9]},VAN=[475.9, -1977.8];
+var S='summer',map,layers={},chg,box=document.getElementById('map');
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function fail(){box.style.display='none';document.getElementById('legend').style.display='none';document.getElementById('mapnote').textContent='Interactive map unavailable; see static maps.';document.getElementById('static').open=true}
+if(!window.L||!window.fetch){fail();return}
+Promise.all(['data/base.json','data/reach.json','data/chargers.json'].map(function(u){return fetch(u).then(function(r){if(!r.ok)throw r;return r.json()})})).then(function(d){
+ var base=d[0],reach=d[1],ch=d[2];
+ map=L.map(box,{crs:L.CRS.Simple,minZoom:-4,maxZoom:3,zoomSnap:0.25,preferCanvas:true,attributionControl:true});
+ map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+ map.attributionControl.addAttribution('Natural Earth · AFDC (US DOE) · WorldClim · NOAA PSL');
+ var R=L.canvas({padding:0.3});
+ L.polygon(base.oth,{renderer:R,color:css('--prov'),weight:0.5,fillColor:css('--oth'),fillOpacity:1,interactive:false}).addTo(map);
+ L.polygon(base.can,{renderer:R,color:css('--prov'),weight:0.6,fillColor:css('--land'),fillOpacity:1,interactive:false}).addTo(map);
+ L.polygon(base.lakes,{renderer:R,stroke:false,fillColor:css('--water'),fillOpacity:1,interactive:false}).addTo(map);
+ L.polyline(base.prov,{renderer:R,color:css('--prov'),weight:0.8,dashArray:'4 3',interactive:false}).addTo(map);
+ // decode delta-encoded EPSG:3978 km lines
+ var lines=reach.lines.map(function(l){var a=l[1],x=0,y=0,p=[];for(var i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];p.push([y/10,x/10])}return [l[0],p]});
+ var NAMES={'0':'Reachable with 200 km','1':'Needs 300 km','2':'Needs 400 km','3':'Needs 500 km','9':'Not reachable with 500 km'};
+ var COL={'0':'--b0','1':'--b1','2':'--b2','3':'--b3','9':'--un'};
+ ['summer','shoulder','winter'].forEach(function(s,si){
+  var g={};lines.forEach(function(l){var b=l[0].charAt(si);(g[b]=g[b]||[]).push(l[1])});
+  layers[s]={};['9','3','2','1','0'].forEach(function(b){if(!g[b])return;
+   layers[s][b]=L.polyline(g[b],{renderer:R,color:css(COL[b]),weight:b==='9'?1.0:(b==='0'?1.8:1.5),opacity:1}).bindTooltip(NAMES[b],{sticky:true})});
+ });
+ chg=L.layerGroup(ch.map(function(c){return L.circleMarker(c,{renderer:R,radius:1.6,stroke:false,fillColor:css('--text'),fillOpacity:0.55,interactive:false})}));
+ var DIR={'Kelowna':'left','Victoria':'bottom','Edmonton':'top'};Object.keys(PLACES).forEach(function(p){var d=DIR[p]||'right';L.circleMarker(PLACES[p],{renderer:R,radius:2.5,color:css('--text'),weight:1,fillOpacity:1,interactive:false}).bindTooltip(p,{permanent:true,direction:d,className:'pl',offset:d==='left'?[-4,0]:(d==='right'?[4,0]:[0,0])}).addTo(map)});
+ L.circleMarker(VAN,{renderer:R,radius:6,color:css('--surface'),weight:2,fillColor:css('--text'),fillOpacity:1}).bindTooltip('Vancouver (start)',{permanent:true,direction:'left',className:'pl',offset:[-6,0]}).addTo(map);
+ map.fitBounds([[-850,-2450],[3350,3050]]);
+ draw();
+}).catch(fail);
+function on(b){var c=document.querySelector('#legend input[data-b="'+b+'"]');return !c||c.checked}
+function draw(){if(!map)return;['summer','shoulder','winter'].forEach(function(s){Object.keys(layers[s]).forEach(function(b){var l=layers[s][b];if(s===S&&on(b)){if(!map.hasLayer(l))l.addTo(map)}else if(map.hasLayer(l))map.removeLayer(l)})});
+ var c=document.getElementById('chg');if(c.checked){if(!map.hasLayer(chg))chg.addTo(map)}else if(chg&&map.hasLayer(chg))map.removeLayer(chg)}
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){S=b.dataset.s;document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b)});document.getElementById('png').src='img/map_'+S+'.png';draw()})});
+document.querySelectorAll('#legend input').forEach(function(c){c.addEventListener('change',draw)});
+})();
+</script>
+</body>
+</html>
