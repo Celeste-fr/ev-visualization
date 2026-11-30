@@ -5,6 +5,10 @@ RAW=_os.environ.get('EV_RAW','/data/ev-visualization/raw')    # downloads (see f
 WORK=_os.environ.get('EV_WORK','/data/ev-visualization/work') # intermediate outputs
 _os.makedirs(WORK,exist_ok=True)
 import shapefile,numpy as np,collections,math,pickle
+# EV_SCOPE: ca = Canada only, us = United States only, na = both (border crossings allowed)
+SCOPE=_os.environ.get('EV_SCOPE','ca')
+COUNTRIES={'ca':('Canada',),'us':('United States',),'na':('Canada','United States')}[SCOPE]
+US_FERRY_MAX=30.0  # km; longer US ferries (Alaska Marine Highway, Lake Michigan, Isle Royale, passenger-only) would act as free shortcuts
 from scipy.spatial import cKDTree
 r=shapefile.Reader(f'{RAW}/naturalearth/ne_10m_roads_north_america/ne_10m_roads_north_america')
 fn=[f[0] for f in r.fields[1:]]
@@ -22,9 +26,13 @@ def node(p):
 kinds=collections.Counter();ends=[]
 for sr in r.iterShapeRecords():
     rec=dict(zip(fn,sr.record))
-    if rec['country']!='Canada': continue
+    if rec['country'] not in COUNTRIES: continue
     t=rec['type']
     if t in ('Winter','Trail') or rec['class'] in ('Closed','U/C'): continue
+    if max(q[1] for q in sr.shape.points)<24.0: continue  # Hawaii and Puerto Rico: no road link to the mainland (Florida Keys start at 24.5 N)
+    if t=='Ferry' and rec['country']=='United States':
+        P=sr.shape.points
+        if sum(hav(a,b) for a,b in zip(P,P[1:]))>US_FERRY_MAX: continue
     kind='ferry' if t=='Ferry' else ('unpaved' if t=='Unpaved' else 'road')
     pts=sr.shape.points; parts=list(sr.shape.parts)+[len(pts)]
     for a,b in zip(parts[:-1],parts[1:]):
@@ -55,7 +63,7 @@ for u in set(ends):
         if any(j in nb[w] for w in nb[u]): continue
         edges.append((u,j,hav(coords[u],coords[j]),'link'));nb[u].add(j);nb[j].add(u);added+=1;break
 print('gap links added',added)
-pickle.dump({'coords':coords,'edges':edges},open(f'{WORK}/graph.pkl','wb'))
+pickle.dump({'coords':coords,'edges':edges},open(f'{WORK}/graph_{SCOPE}.pkl','wb'))
 # components
 import scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components

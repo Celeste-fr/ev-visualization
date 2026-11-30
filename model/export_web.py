@@ -10,8 +10,9 @@ _os.makedirs(WORK,exist_ok=True)
 import numpy as np,json,collections,sys
 from pyproj import Transformer
 tf=Transformer.from_crs(4326,3978,always_xy=True)
+SCOPE=_os.environ.get('EV_SCOPE','ca')  # ca | us | na
 TOL=float(sys.argv[1]) if len(sys.argv)>1 else 0.3  # km, in EPSG:3978
-Z=np.load(f'{WORK}/seasonal_labels.npz',allow_pickle=True)
+Z=np.load(f'{WORK}/seasonal_labels_{SCOPE}.npz',allow_pickle=True)
 co=Z['co'];X,Y=tf.transform(co[:,0],co[:,1]);co=np.c_[X,Y]/1000.0;u=Z['u'];v=Z['v'];k=Z['k']
 road=np.isin(k,['road','unpaved','link'])
 lab=np.char.add(np.char.add(Z['summer'].astype(str),Z['shoulder'].astype(str)),Z['winter'].astype(str))
@@ -57,5 +58,8 @@ for lb,path in chains:
     d=np.r_[q[:1],np.diff(q,axis=0)].ravel().tolist()
     # drop chains that collapse to a single point after quantization
     if len(q)>1 and not np.all(q==q[0]): out.append([lb,d]);npts+=len(q)
-json.dump({'q':0.1,'crs':'EPSG:3978 km, [x,y] deltas','note':'label chars: summer,shoulder,winter; 0-3 = 200/300/400/500 km band; 9 = not reached with 500 km','lines':out},open(f'{SITE}/data/reach.json','w'),separators=(',',':'))
+json.dump({'q':0.1,'crs':'EPSG:3978 km, [x,y] deltas','note':'label chars: summer,shoulder,winter; 0-3 = 200/300/400/500 km band; 9 = not reached with 500 km','lines':out},open(f'{SITE}/data/reach_{SCOPE}.json','w'),separators=(',',':'))
 print('chains',len(chains),'kept',len(out),'points',npts)
+# chargers used in the model, [y,x] km for Leaflet CRS.Simple
+ids=Z['ids'];json.dump(np.round(co[ids][:,::-1],1).tolist(),open(f'{SITE}/data/chargers_{SCOPE}.json','w'),separators=(',',':'))
+print('chargers',len(ids))

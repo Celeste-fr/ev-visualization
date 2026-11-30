@@ -27,6 +27,8 @@ nav.toc{font-size:.95rem;display:flex;flex-wrap:wrap;gap:4px 16px}nav.toc a{whit
 .tabs{display:flex;gap:6px;margin:14px 0 8px;flex-wrap:wrap}
 .tabs button{font:inherit;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.vlab{font-weight:600;margin:1.2em 0 .2em}
+.js .v[hidden]{display:none}
 #map{height:min(620px,75vh);border:1px solid var(--line);border-radius:8px;background:var(--water)}
 .leaflet-container{background:var(--water);font:inherit}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0;font-size:.92rem;align-items:center}
@@ -52,7 +54,12 @@ footer{margin-top:48px;font-size:.88rem;color:var(--text2)}
 <nav class="toc"><a href="#map-sec">Maps</a><a href="#results">Results</a><a href="#critical">Range needed per place</a><a href="#fragile">Wawa gap</a><a href="#method">Method</a><a href="#temp">Temperature curve</a><a href="#sens">Sensitivity</a><a href="#limits">Limitations</a><a href="#sources">Sources and credits</a></nav>
 
 <h2 id="map-sec">Maps</h2>
-<div class="tabs" role="tablist" aria-label="Season">
+<div class="tabs" role="tablist" aria-label="Version" id="vtabs">
+<button role="tab" data-v="ca" aria-selected="false">Canada only</button>
+<button role="tab" data-v="us" aria-selected="false">US only</button>
+<button role="tab" data-v="na" aria-selected="true">Canada + US</button>
+</div>
+<div class="tabs" role="tablist" aria-label="Season" id="stabs">
 <button role="tab" data-s="summer" aria-selected="true">Summer (July)</button>
 <button role="tab" data-s="shoulder" aria-selected="false">Spring / fall (April and October)</button>
 <button role="tab" data-s="winter" aria-selected="false">Winter (January)</button>
@@ -64,19 +71,18 @@ footer{margin-top:48px;font-size:.88rem;color:var(--text2)}
 <label><input type="checkbox" data-b="2" checked><span class="sw" style="background:var(--b2)"></span>400 km</label>
 <label><input type="checkbox" data-b="3" checked><span class="sw" style="background:var(--b3)"></span>500 km</label>
 <label><input type="checkbox" data-b="9" checked><span class="sw" style="background:var(--un)"></span>not reachable with 500 km</label>
-<label><input type="checkbox" id="chg"> chargers used in the model ({{NCHG}} sites)</label>
+<label><input type="checkbox" id="chg"><span>chargers used in the model (<span id="nchg"></span> sites)</span></label>
 </div>
 <div id="map" role="img" aria-label="Interactive map of reachable roads. The same information is in the results table below."></div>
 <p class="muted" id="mapnote"></p>
 <details class="static" id="static"><summary>Static maps (PNG)</summary>
-<p><img id="png" src="img/map_summer.png" alt="Static map of reachable roads for the selected season" loading="lazy"></p>
-<p><a href="img/map_summer.png">Summer</a> · <a href="img/map_shoulder.png">Spring / fall</a> · <a href="img/map_winter.png">Winter</a></p>
+<p><img id="png" src="img/map_na_summer.png" alt="Static map of reachable roads for the selected version and season" loading="lazy"></p>
+<p id="pnglinks"><a href="img/map_na_summer.png">Summer</a> · <a href="img/map_na_shoulder.png">Spring / fall</a> · <a href="img/map_na_winter.png">Winter</a></p>
 </details>
-<noscript><p>JavaScript is off. Static maps: <a href="img/map_summer.png">summer</a>, <a href="img/map_shoulder.png">spring / fall</a>, <a href="img/map_winter.png">winter</a>.</p></noscript>
+<noscript><p>JavaScript is off. Static maps: Canada only (<a href="img/map_ca_summer.png">summer</a>, <a href="img/map_ca_shoulder.png">spring / fall</a>, <a href="img/map_ca_winter.png">winter</a>) · US only (<a href="img/map_us_summer.png">summer</a>, <a href="img/map_us_shoulder.png">spring / fall</a>, <a href="img/map_us_winter.png">winter</a>) · Canada + US (<a href="img/map_na_summer.png">summer</a>, <a href="img/map_na_shoulder.png">spring / fall</a>, <a href="img/map_na_winter.png">winter</a>).</p></noscript>
 
 <h2 id="results">Results</h2>
 <!-- your text here -->
-<p>Modeled network: {{NET}} road km</p>
 <div class="scroll">{{RESULTS}}</div>
 
 <h2 id="critical">Range needed to reach each place</h2>
@@ -105,7 +111,6 @@ footer{margin-top:48px;font-size:.88rem;color:var(--text2)}
 <h2 id="sens">Sensitivity</h2>
 <!-- your text here -->
 <div class="scroll">{{SENS}}</div>
-<div class="scroll">{{HISTORY}}</div>
 
 <h2 id="limits">Limitations</h2>
 <!-- your text here -->
@@ -114,7 +119,7 @@ footer{margin-top:48px;font-size:.88rem;color:var(--text2)}
 <h3>Data</h3>
 <ul>
 <li>Roads, borders, lakes: <a href="https://www.naturalearthdata.com/">Made with Natural Earth</a>. Free vector and raster map data @ naturalearthdata.com (public domain).</li>
-<li>Charging stations: <a href="https://afdc.energy.gov/data_download">U.S. Department of Energy, Alternative Fuels Data Center</a> station data, Canada, downloaded 28 November 2026. Its use here does not imply endorsement by DOE or the laboratory that runs the AFDC.</li>
+<li>Charging stations: <a href="https://afdc.energy.gov/data_download">U.S. Department of Energy, Alternative Fuels Data Center</a> station data, Canada (downloaded {{DL_CA}}) and United States (downloaded {{DL_US}}). Its use here does not imply endorsement by DOE or the laboratory that runs the AFDC.</li>
 <li>Temperature: Fick, S.E. and R.J. Hijmans, 2017. WorldClim 2: new 1km spatial resolution climate surfaces for global land areas. International Journal of Climatology 37 (12): 4302–4315. <a href="https://www.worldclim.org/data/worldclim21.html">WorldClim 2.1</a>. Used for non-commercial purposes only. No WorldClim data are redistributed on this site.</li>
 <li>Temperature: GHCN-CAMS gridded 2 m temperature, 1991–2020 long-term means, data provided by the NOAA PSL, Boulder, Colorado, USA, from their website at <a href="https://psl.noaa.gov/data/gridded/data.ghcncams.html">https://psl.noaa.gov</a>.</li>
 <li>Map library: <a href="https://leafletjs.com/">Leaflet</a> 1.9.4 (BSD 2-clause; copy and licence in <code>vendor/leaflet/</code>). No third-party map tiles are used.</li>
@@ -137,40 +142,66 @@ footer{margin-top:48px;font-size:.88rem;color:var(--text2)}
 <script src="vendor/leaflet/leaflet.js"></script>
 <script>
 (function(){
-var PLACES={{PLACES}},VAN={{VAN}};
-var S='summer',map,layers={},chg,box=document.getElementById('map');
+document.documentElement.className+=' js';
+var PLACES={{PLACES}},START={{START}},NCHG={{NCHG}};
+var BOUNDS={{BOUNDS}};
+var V='na',S='summer',map,R,base,cache={},cur=null,land={},box=document.getElementById('map');
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function showV(){document.querySelectorAll('.v').forEach(function(d){d.hidden=d.dataset.v!==V});
+ document.getElementById('nchg').textContent=NCHG[V].toLocaleString('en-US');
+ document.getElementById('png').src='img/map_'+V+'_'+S+'.png';
+ var a=document.querySelectorAll('#pnglinks a'),ss=['summer','shoulder','winter'];for(var i=0;i<a.length;i++)a[i].href='img/map_'+V+'_'+ss[i]+'.png'}
 function fail(){box.style.display='none';document.getElementById('legend').style.display='none';document.getElementById('mapnote').textContent='Interactive map unavailable; see static maps.';document.getElementById('static').open=true}
-if(!window.L||!window.fetch){fail();return}
-Promise.all(['data/base.json','data/reach.json','data/chargers.json'].map(function(u){return fetch(u).then(function(r){if(!r.ok)throw r;return r.json()})})).then(function(d){
- var base=d[0],reach=d[1],ch=d[2];
- map=L.map(box,{crs:L.CRS.Simple,minZoom:-4,maxZoom:3,zoomSnap:0.25,preferCanvas:true,attributionControl:true});
+function get(u){return fetch(u).then(function(r){if(!r.ok)throw r;return r.json()})}
+var NAMES={'0':'Reachable with 200 km','1':'Needs 300 km','2':'Needs 400 km','3':'Needs 500 km','9':'Not reachable with 500 km'};
+var COL={'0':'--b0','1':'--b1','2':'--b2','3':'--b3','9':'--un'};
+function load(v){
+ if(cache[v])return Promise.resolve(cache[v]);
+ return Promise.all([get('data/reach_'+v+'.json'),get('data/chargers_'+v+'.json')]).then(function(d){
+  var lines=d[0].lines.map(function(l){var a=l[1],x=0,y=0,p=[];for(var i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];p.push([y/10,x/10])}return [l[0],p]});
+  var o={layers:{},extra:L.layerGroup()};
+  ['summer','shoulder','winter'].forEach(function(s,si){
+   var g={};lines.forEach(function(l){var b=l[0].charAt(si);(g[b]=g[b]||[]).push(l[1])});
+   o.layers[s]={};['9','3','2','1','0'].forEach(function(b){if(!g[b])return;
+    o.layers[s][b]=L.polyline(g[b],{renderer:R,color:css(COL[b]),weight:b==='9'?1.0:(b==='0'?1.8:1.5),opacity:1}).bindTooltip(NAMES[b],{sticky:true})});
+  });
+  o.chg=L.layerGroup(d[1].map(function(c){return L.circleMarker(c,{renderer:R,radius:1.6,stroke:false,fillColor:css('--text'),fillOpacity:0.55,interactive:false})}));
+  var DIR={'Kelowna':'left','Victoria':'bottom','Edmonton':'top','Portland':'left','Boise':'top','Salt Lake City':'top','Washington':'bottom'};
+  Object.keys(PLACES[v]).forEach(function(p){var dd=DIR[p]||'right';L.circleMarker(PLACES[v][p],{renderer:R,radius:2.5,color:css('--text'),weight:1,fillOpacity:1,interactive:false}).bindTooltip(p,{permanent:true,direction:dd,className:'pl',offset:dd==='left'?[-4,0]:(dd==='right'?[4,0]:[0,0])}).addTo(o.extra)});
+  L.circleMarker(START[v][1],{renderer:R,radius:6,color:css('--surface'),weight:2,fillColor:css('--text'),fillOpacity:1}).bindTooltip(START[v][0]+' (start)',{permanent:true,direction:'left',className:'pl',offset:[-6,0]}).addTo(o.extra);
+  cache[v]=o;return o})}
+var hm=location.hash.match(/v=(ca|us|na)/);if(hm)V=hm[1];
+document.querySelectorAll('#vtabs button').forEach(function(x){x.setAttribute('aria-selected',x.dataset.v===V)});
+if(!window.L||!window.fetch){showV();fail();return}
+showV();
+get('data/base.json').then(function(b){
+ base=b;
+ map=L.map(box,{crs:L.CRS.Simple,minZoom:-5,maxZoom:3,zoomSnap:0.25,preferCanvas:true,attributionControl:true});
  map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
  map.attributionControl.addAttribution('Natural Earth · AFDC (US DOE) · WorldClim · NOAA PSL');
- var R=L.canvas({padding:0.3});
+ R=L.canvas({padding:0.3});
  L.polygon(base.oth,{renderer:R,color:css('--prov'),weight:0.5,fillColor:css('--oth'),fillOpacity:1,interactive:false}).addTo(map);
- L.polygon(base.can,{renderer:R,color:css('--prov'),weight:0.6,fillColor:css('--land'),fillOpacity:1,interactive:false}).addTo(map);
+ land.can=L.polygon(base.can,{renderer:R,color:css('--prov'),weight:0.6,fillColor:css('--land'),fillOpacity:1,interactive:false}).addTo(map);
+ land.usa=L.polygon(base.usa,{renderer:R,color:css('--prov'),weight:0.6,fillColor:css('--land'),fillOpacity:1,interactive:false}).addTo(map);
  L.polygon(base.lakes,{renderer:R,stroke:false,fillColor:css('--water'),fillOpacity:1,interactive:false}).addTo(map);
  L.polyline(base.prov,{renderer:R,color:css('--prov'),weight:0.8,dashArray:'4 3',interactive:false}).addTo(map);
- // decode delta-encoded EPSG:3978 km lines
- var lines=reach.lines.map(function(l){var a=l[1],x=0,y=0,p=[];for(var i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];p.push([y/10,x/10])}return [l[0],p]});
- var NAMES={'0':'Reachable with 200 km','1':'Needs 300 km','2':'Needs 400 km','3':'Needs 500 km','9':'Not reachable with 500 km'};
- var COL={'0':'--b0','1':'--b1','2':'--b2','3':'--b3','9':'--un'};
- ['summer','shoulder','winter'].forEach(function(s,si){
-  var g={};lines.forEach(function(l){var b=l[0].charAt(si);(g[b]=g[b]||[]).push(l[1])});
-  layers[s]={};['9','3','2','1','0'].forEach(function(b){if(!g[b])return;
-   layers[s][b]=L.polyline(g[b],{renderer:R,color:css(COL[b]),weight:b==='9'?1.0:(b==='0'?1.8:1.5),opacity:1}).bindTooltip(NAMES[b],{sticky:true})});
- });
- chg=L.layerGroup(ch.map(function(c){return L.circleMarker(c,{renderer:R,radius:1.6,stroke:false,fillColor:css('--text'),fillOpacity:0.55,interactive:false})}));
- var DIR={'Kelowna':'left','Victoria':'bottom','Edmonton':'top'};Object.keys(PLACES).forEach(function(p){var d=DIR[p]||'right';L.circleMarker(PLACES[p],{renderer:R,radius:2.5,color:css('--text'),weight:1,fillOpacity:1,interactive:false}).bindTooltip(p,{permanent:true,direction:d,className:'pl',offset:d==='left'?[-4,0]:(d==='right'?[4,0]:[0,0])}).addTo(map)});
- L.circleMarker(VAN,{renderer:R,radius:6,color:css('--surface'),weight:2,fillColor:css('--text'),fillOpacity:1}).bindTooltip('Vancouver (start)',{permanent:true,direction:'left',className:'pl',offset:[-6,0]}).addTo(map);
- map.fitBounds([[-850,-2450],[3350,3050]]);
- draw();
+ return setV(V,true);
 }).catch(fail);
+function setV(v,fit){
+ V=v;showV();
+ if(!map)return Promise.resolve();
+ land.can.setStyle({fillColor:css(v==='us'?'--oth':'--land')});land.usa.setStyle({fillColor:css(v==='ca'?'--oth':'--land')});
+ return load(v).then(function(o){
+  if(V!==v)return;
+  if(cur&&cur!==o){Object.keys(cur.layers).forEach(function(s){Object.keys(cur.layers[s]).forEach(function(b){map.removeLayer(cur.layers[s][b])})});map.removeLayer(cur.chg);map.removeLayer(cur.extra)}
+  cur=o;cur.extra.addTo(map);
+  if(fit)map.fitBounds(BOUNDS[v]);
+  draw()}).catch(fail)}
 function on(b){var c=document.querySelector('#legend input[data-b="'+b+'"]');return !c||c.checked}
-function draw(){if(!map)return;['summer','shoulder','winter'].forEach(function(s){Object.keys(layers[s]).forEach(function(b){var l=layers[s][b];if(s===S&&on(b)){if(!map.hasLayer(l))l.addTo(map)}else if(map.hasLayer(l))map.removeLayer(l)})});
- var c=document.getElementById('chg');if(c.checked){if(!map.hasLayer(chg))chg.addTo(map)}else if(chg&&map.hasLayer(chg))map.removeLayer(chg)}
-document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){S=b.dataset.s;document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b)});document.getElementById('png').src='img/map_'+S+'.png';draw()})});
+function draw(){if(!map||!cur)return;['summer','shoulder','winter'].forEach(function(s){Object.keys(cur.layers[s]).forEach(function(b){var l=cur.layers[s][b];if(s===S&&on(b)){if(!map.hasLayer(l))l.addTo(map)}else if(map.hasLayer(l))map.removeLayer(l)})});
+ var c=document.getElementById('chg');if(c.checked){if(!map.hasLayer(cur.chg))cur.chg.addTo(map)}else if(map.hasLayer(cur.chg))map.removeLayer(cur.chg)}
+document.querySelectorAll('#stabs button').forEach(function(b){b.addEventListener('click',function(){S=b.dataset.s;document.querySelectorAll('#stabs button').forEach(function(x){x.setAttribute('aria-selected',x===b)});showV();draw()})});
+document.querySelectorAll('#vtabs button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('#vtabs button').forEach(function(x){x.setAttribute('aria-selected',x===b)});setV(b.dataset.v,true);history.replaceState(null,'','#v='+b.dataset.v)})});
 document.querySelectorAll('#legend input').forEach(function(c){c.addEventListener('change',draw)});
 })();
 </script>

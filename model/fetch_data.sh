@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Downloads every model input into $EV_RAW (default /data/ev-visualization/raw), outside the repo.
 # WorldClim may not be redistributed: never copy anything from $EV_RAW into the repo.
-# Run order afterwards: graph.py, seasonal.py, critical.py, sens3.py, render.py, export_web.py, export_base.py, build_site.py
+# Run order afterwards, for each EV_SCOPE in ca us na (Canada only, US only, Canada + US):
+#   EV_SCOPE=<scope> python3 graph.py / seasonal.py / critical.py / sens3.py / render.py / export_web.py
+# then once: python3 export_base.py; python3 build_site.py
 set -euo pipefail
 RAW=${EV_RAW:-/data/ev-visualization/raw}
 mkdir -p "$RAW"/{naturalearth,worldclim,cams,afdc}
@@ -31,4 +33,7 @@ cd "$RAW/afdc"
 curl -fsSL --retry 3 -o st_CA.csv \
   "https://developer.nlr.gov/api/alt-fuel-stations/v1.csv?api_key=${NLR_API_KEY:-DEMO_KEY}&country=CA&fuel_type=ELEC&status=all&access=all"
 date -u +%F > st_CA.downloaded
+curl -fsSL --retry 3 -o st_US.csv \
+  "https://developer.nlr.gov/api/alt-fuel-stations/v1.csv?api_key=${NLR_API_KEY:-DEMO_KEY}&country=US&fuel_type=ELEC&status=all&access=all"
+date -u +%F > st_US.downloaded
 echo "done: $RAW"

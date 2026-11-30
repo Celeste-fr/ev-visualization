@@ -29,16 +29,18 @@ def layer(path,filt,poly=True,minpts=4,minbbox=0.0):
         pts=sr.shape.points;parts=list(sr.shape.parts)+[len(pts)]
         for a,b in zip(parts[:-1],parts[1:]):
             q=np.array(pts[a:b])
-            if q[:,0].max()<-170 or q[:,0].min()>-45 or q[:,1].max()<38: continue
+            if q[:,0].max()<-170 or q[:,0].min()>-45 or q[:,1].max()<24: continue
             bb=(q[:,0].max()-q[:,0].min())*(q[:,1].max()-q[:,1].min())
             if poly and bb<minbbox: continue
             x,y=tf.transform(q[:,0],q[:,1]);q=np.c_[x,y]/1000.0
             s=dp(q,TOL)
             if len(s)>=(minpts if poly else 2): out.append(np.round(s[:,::-1],1).tolist())  # [y,x] km for Leaflet CRS.Simple
     return out
-B={'can':layer(f'{RAW}/naturalearth/ne_10m_admin_0_countries/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3')=='CAN',minbbox=0.02),
-   'oth':layer(f'{RAW}/naturalearth/ne_10m_admin_0_countries/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3') in('USA','GRL'),minbbox=0.05),
-   'lakes':layer(f'{RAW}/naturalearth/ne_10m_lakes/ne_10m_lakes',lambda d:(d.get('scalerank') or 9)<=3,minbbox=0.05),
-   'prov':layer(f'{RAW}/naturalearth/ne_10m_admin_1_states_provinces_lines/ne_10m_admin_1_states_provinces_lines',lambda d:d.get('ADM0_A3')=='CAN',poly=False)}
+NE=f'{RAW}/naturalearth'
+B={'can':layer(f'{NE}/ne_10m_admin_0_countries/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3')=='CAN',minbbox=0.02),
+   'usa':layer(f'{NE}/ne_10m_admin_0_countries/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3')=='USA',minbbox=0.02),
+   'oth':layer(f'{NE}/ne_10m_admin_0_countries/ne_10m_admin_0_countries',lambda d:d.get('ADM0_A3') in('GRL','MEX','CUB','BHS'),minbbox=0.05),
+   'lakes':layer(f'{NE}/ne_10m_lakes/ne_10m_lakes',lambda d:(d.get('scalerank') or 9)<=3,minbbox=0.05),
+   'prov':layer(f'{NE}/ne_10m_admin_1_states_provinces_lines/ne_10m_admin_1_states_provinces_lines',lambda d:d.get('ADM0_A3') in('CAN','USA'),poly=False)}
 json.dump(B,open(f'{SITE}/data/base.json','w'),separators=(',',':'))
 print({k:len(v) for k,v in B.items()})
